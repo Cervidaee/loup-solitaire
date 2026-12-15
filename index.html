@@ -20,7 +20,7 @@ textarea{min-height:90px;resize:vertical}
 button{border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);padding:11px 13px;font:600 14px system-ui;cursor:pointer}
 button.primary{background:var(--gold);color:#182219;border-color:var(--gold)}button.danger{border-color:#874c48;color:#ffd9d4}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.stat{background:#101813;border-radius:10px;padding:11px}.stat b{display:block;font: bold 25px Georgia,serif;color:var(--gold)}
-.muted{color:var(--muted);font-size:13px}.hidden{display:none!important}.pill{display:inline-block;background:var(--panel2);padding:4px 8px;border-radius:20px;font-size:12px;color:var(--gold)}
+.muted{color:var(--muted);font-size:13px}.account-panel{margin-bottom:0!important}.hidden{display:none!important}.pill{display:inline-block;background:var(--panel2);padding:4px 8px;border-radius:20px;font-size:12px;color:var(--gold)}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}.row:last-child{border:0}
 .item{display:grid;grid-template-columns:1fr 70px auto;gap:7px;align-items:end;margin:8px 0}
 .notice{border-left:3px solid var(--gold);padding:9px 11px;background:#202e24;color:var(--muted);font-size:13px;border-radius:5px}
@@ -30,11 +30,16 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 </head>
 <body>
 <header><small>AVENTURE • SOMMERLUND</small><h1>Loup Solitaire</h1><p>Les Maîtres des Ténèbres — compagnon de jeu</p></header>
-<div class="panel" style="max-width:760px;margin:14px auto 0;padding:14px">
-<h2>Compte et sauvegarde en ligne</h2>
+<div class="panel account-panel" id="accountPanel" style="max-width:760px;margin:14px auto 0;padding:14px">
+<div id="accountLoggedOut">
+<h2>Connexion et sauvegarde</h2>
 <p class="muted">Connecte-toi pour retrouver ta progression sur tes appareils. La sauvegarde locale reste active aussi.</p>
 <div class="grid"><div><label>Adresse e-mail</label><input id="accountEmail" type="email" autocomplete="email" placeholder="toi@exemple.fr"></div><div><label>Mot de passe</label><input id="accountPassword" type="password" autocomplete="current-password" placeholder="Mot de passe"></div></div>
-<div class="actions"><button class="primary" id="signUp">Créer un compte</button><button id="signIn">Se connecter</button><button id="signOut">Se déconnecter</button></div>
+<div class="actions"><button class="primary" id="signUp">Créer un compte</button><button id="signIn">Se connecter</button></div>
+</div>
+<div id="accountLoggedIn" class="hidden">
+<div class="row"><div><span class="pill">Connecté</span><p class="muted" id="accountEmailLabel" style="margin:7px 0 0"></p></div><button id="signOut">Se déconnecter</button></div>
+</div>
 <p class="muted" id="accountStatus">Sauvegarde locale uniquement — connecte-toi pour activer la sauvegarde en ligne.</p>
 </div>
 <nav>
@@ -42,6 +47,16 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 </nav>
 <main>
 <section id="personnage">
+<div class="panel" id="characterSetup">
+<h2>Créer ton personnage</h2>
+<p class="muted">Donne un nom à ton héros. Ses caractéristiques seront déterminées par deux tirages de la table de hasard (0 à 9).</p>
+<label for="characterNameInput">Nom du personnage</label><input id="characterNameInput" maxlength="40" placeholder="Ex. Loup Solitaire">
+<div class="actions"><button class="primary" id="createCharacter">Créer le personnage et lancer les dés</button></div>
+<p class="muted" id="creationResult"></p>
+</div>
+<div class="panel hidden" id="characterHeader">
+<div class="row"><div><span class="pill">Personnage actif</span><h2 id="characterTitle" style="margin:7px 0 0"></h2></div><div class="actions" style="margin:0"><button id="newCharacter">Nouveau</button><button class="danger" id="deleteCharacter">Supprimer</button></div></div>
+</div>
 <div class="panel"><h2>Feuille d'aventure</h2>
 <div class="grid three">
 <div><label>Habileté</label><input id="hab" type="number" value="15"></div>
@@ -101,15 +116,53 @@ let currentUser = null;
 let cloudTimer = null;
 const $=id=>document.getElementById(id);
 const disciplines=["Camouflage","Chasse","Sixième Sens","Orientation","Guérison","Maîtrise des armes","Puissance psychique","Communication animale","Bouclier psychique","Pistage"];
-let state={weapons:[],items:[],notes:[],fight:null,disciplines:[]};
+let state={characterName:"",weapons:[],items:[],notes:[],fight:null,disciplines:[]};
 const fields=["hab","end","endMax","or","repas","enemyHab","enemyEnd","bonus"];
 function collectState(){fields.forEach(k=>state[k]=$(k).value);state.disciplines=[...document.querySelectorAll(".disc:checked")].map(x=>x.value);}
 function save(){collectState();localStorage.setItem("loneWolfCompanion",JSON.stringify(state));$("saveState").textContent="Sauvegardé automatiquement sur cet appareil.";if(currentUser){clearTimeout(cloudTimer);cloudTimer=setTimeout(cloudSave,900)}}
 async function cloudSave(){if(!currentUser)return;collectState();const {error}=await supabaseClient.from("lone_wolf_saves").upsert({user_id:currentUser.id,save_data:state,updated_at:new Date().toISOString()},{onConflict:"user_id"});if(error){$("accountStatus").textContent="Erreur de sauvegarde en ligne : "+error.message;return}$("accountStatus").textContent="Connecté — progression sauvegardée en ligne."}
 async function cloudLoad(){if(!currentUser)return;const {data,error}=await supabaseClient.from("lone_wolf_saves").select("save_data").eq("user_id",currentUser.id).maybeSingle();if(error){$("accountStatus").textContent="Erreur de chargement : "+error.message;return}if(data?.save_data){state={...state,...data.save_data};localStorage.setItem("loneWolfCompanion",JSON.stringify(state));applyState();$("accountStatus").textContent="Progression en ligne chargée."}else{await cloudSave();$("accountStatus").textContent="Compte prêt — cette progression a été enregistrée en ligne."}}
-function applyState(){fields.forEach(k=>{if(state[k]!==undefined)$(k).value=state[k]});renderDisc();renderList("weapons");renderList("items");renderNotes();clampStats();if(state.fight){$("fightPanel").classList.remove("hidden");updateFight()}else{$("fightPanel").classList.add("hidden")}}
-async function refreshAuth(){if(!supabaseClient){$("accountStatus").textContent="Impossible de charger le service de connexion. Recharge la page ; si le problème persiste, vérifie que le script Supabase n'est pas bloqué.";return}try{const {data,error}=await supabaseClient.auth.getSession();if(error)throw error;currentUser=data.session?.user||null;if(currentUser){$("accountStatus").textContent="Connecté : "+currentUser.email+" — chargement de la sauvegarde…";await cloudLoad()}else{$("accountStatus").textContent="Non connecté — sauvegarde locale uniquement."}}catch(e){$("accountStatus").textContent="Erreur de connexion : "+(e.message||String(e))}}
-async function accountAction(buttonId,action){const button=$(buttonId);if(!supabaseClient){$("accountStatus").textContent="Le service Supabase ne s'est pas chargé. Recharge la page ou essaie un autre navigateur.";return}const email=$("accountEmail").value.trim(),password=$("accountPassword").value;if(!email||!password){$("accountStatus").textContent="Saisis ton adresse e-mail et ton mot de passe.";return}if(!/^\S+@\S+\.\S+$/.test(email)){$("accountStatus").textContent="L'adresse e-mail semble invalide.";return}if(password.length<6){$("accountStatus").textContent="Le mot de passe doit contenir au moins 6 caractères.";return}button.disabled=true;$("accountStatus").textContent=action==="signup"?"Création du compte en cours…":"Connexion en cours…";try{let result;if(action==="signup")result=await supabaseClient.auth.signUp({email,password});else result=await supabaseClient.auth.signInWithPassword({email,password});if(result.error)throw result.error;const data=result.data;if(action==="signup"&&!data.session){$("accountStatus").textContent="Demande envoyée. Si la confirmation par e-mail est activée dans Supabase, ouvre le message reçu puis reviens ici pour te connecter.";return}currentUser=data.user||data.session?.user||null;if(currentUser)await cloudLoad();else $("accountStatus").textContent="Compte traité. Tu peux maintenant te connecter."}catch(e){$("accountStatus").textContent="Échec : "+(e.message||String(e))}finally{button.disabled=false}}
+function applyState(){fields.forEach(k=>{if(state[k]!==undefined)$(k).value=state[k]});renderDisc();renderList("weapons");renderList("items");renderNotes();renderCharacterUI();clampStats();if(state.fight){$("fightPanel").classList.remove("hidden");updateFight()}else{$("fightPanel").classList.add("hidden")}}
+function updateAccountUI(){
+  const loggedIn=!!currentUser;
+  $("accountLoggedOut").classList.toggle("hidden",loggedIn);
+  $("accountLoggedIn").classList.toggle("hidden",!loggedIn);
+  $("accountEmailLabel").textContent=loggedIn?(currentUser.email||"Compte connecté"):"";
+}
+function renderCharacterUI(){
+  const hasCharacter=!!(state.characterName&&state.characterName.trim());
+  $("characterSetup").classList.toggle("hidden",hasCharacter);
+  $("characterHeader").classList.toggle("hidden",!hasCharacter);
+  $("characterTitle").textContent=hasCharacter?state.characterName:"";
+}
+function resetCharacterData(){
+  state={...state,characterName:"",weapons:[],items:[],notes:[],fight:null,disciplines:[],hab:15,end:25,endMax:25,or:0,repas:0};
+  ["hab","end","endMax","or","repas"].forEach(k=>$(k).value=state[k]);
+  $("fightPanel").classList.add("hidden");$("dice").textContent="—";
+  renderDisc();renderList("weapons");renderList("items");renderNotes();renderCharacterUI();clampStats();save();
+}
+$("createCharacter").onclick=()=>{
+  const name=$("characterNameInput").value.trim();
+  if(!name){$("creationResult").textContent="Saisis un nom pour ton personnage.";return;}
+  if(state.characterName&&!confirm("Créer un nouveau personnage remplacera le personnage actuel. Continuer ?"))return;
+  const habRoll=Math.floor(Math.random()*10),endRoll=Math.floor(Math.random()*10);
+  state.characterName=name;state.hab=10+habRoll;state.end=20+endRoll;state.endMax=20+endRoll;
+  state.weapons=[];state.items=[];state.notes=[];state.fight=null;state.disciplines=[];state.or=0;state.repas=0;
+  ["hab","end","endMax","or","repas"].forEach(k=>$(k).value=state[k]);
+  $("creationResult").textContent=`Tirage d'HABILETÉ : ${habRoll} → ${state.hab}. Tirage d'ENDURANCE : ${endRoll} → ${state.end}.`;
+  $("fightPanel").classList.add("hidden");$("dice").textContent="—";
+  renderDisc();renderList("weapons");renderList("items");renderNotes();renderCharacterUI();clampStats();save();
+};
+$("newCharacter").onclick=()=>{
+  if(!confirm("Créer un nouveau personnage ? La progression actuelle sera remplacée."))return;
+  resetCharacterData();$("characterNameInput").value="";$("creationResult").textContent="";window.scrollTo({top:0,behavior:"smooth"});
+};
+$("deleteCharacter").onclick=()=>{
+  if(!confirm("Supprimer ce personnage et sa progression ? Cette action est définitive pour cette sauvegarde."))return;
+  resetCharacterData();$("characterNameInput").value="";$("creationResult").textContent="Personnage supprimé. Tu peux en créer un nouveau.";window.scrollTo({top:0,behavior:"smooth"});
+};
+async function refreshAuth(){if(!supabaseClient){$("accountStatus").textContent="Impossible de charger le service de connexion. Recharge la page ; si le problème persiste, vérifie que le script Supabase n'est pas bloqué.";return}try{const {data,error}=await supabaseClient.auth.getSession();if(error)throw error;currentUser=data.session?.user||null;updateAccountUI();if(currentUser){$("accountStatus").textContent="Connecté : "+currentUser.email+" — chargement de la sauvegarde…";await cloudLoad()}else{$("accountStatus").textContent="Non connecté — sauvegarde locale uniquement."}}catch(e){$("accountStatus").textContent="Erreur de connexion : "+(e.message||String(e))}}
+async function accountAction(buttonId,action){const button=$(buttonId);if(!supabaseClient){$("accountStatus").textContent="Le service Supabase ne s'est pas chargé. Recharge la page ou essaie un autre navigateur.";return}const email=$("accountEmail").value.trim(),password=$("accountPassword").value;if(!email||!password){$("accountStatus").textContent="Saisis ton adresse e-mail et ton mot de passe.";return}if(!/^\S+@\S+\.\S+$/.test(email)){$("accountStatus").textContent="L'adresse e-mail semble invalide.";return}if(password.length<6){$("accountStatus").textContent="Le mot de passe doit contenir au moins 6 caractères.";return}button.disabled=true;$("accountStatus").textContent=action==="signup"?"Création du compte en cours…":"Connexion en cours…";try{let result;if(action==="signup")result=await supabaseClient.auth.signUp({email,password});else result=await supabaseClient.auth.signInWithPassword({email,password});if(result.error)throw result.error;const data=result.data;if(action==="signup"&&!data.session){$("accountStatus").textContent="Demande envoyée. Si la confirmation par e-mail est activée dans Supabase, ouvre le message reçu puis reviens ici pour te connecter.";return}currentUser=data.user||data.session?.user||null;updateAccountUI();if(currentUser)await cloudLoad();else $("accountStatus").textContent="Compte traité. Tu peux maintenant te connecter."}catch(e){$("accountStatus").textContent="Échec : "+(e.message||String(e))}finally{button.disabled=false}}
 $("signUp").type="button";$("signUp").onclick=()=>accountAction("signUp","signup");
 $("signIn").type="button";$("signIn").onclick=()=>accountAction("signIn","signin");
 $("signOut").type="button";$("signOut").onclick=async()=>{if(!supabaseClient){$("accountStatus").textContent="Service Supabase indisponible.";return}try{const {error}=await supabaseClient.auth.signOut();if(error)throw error;currentUser=null;$("accountStatus").textContent="Déconnecté — sauvegarde locale uniquement."}catch(e){$("accountStatus").textContent="Erreur de déconnexion : "+(e.message||String(e))}};
@@ -133,7 +186,7 @@ $("addWeapon").onclick=()=>{if(state.weapons.length>=2)return alert("Deux armes 
 $("addItem").onclick=()=>{if(state.items.length>=8)return alert("Huit objets maximum (repas exclus).");let v=prompt("Nom de l'objet :");if(v?.trim()){state.items.push(v.trim());renderList("items");save()}};
 $("addNote").onclick=()=>{let p=$("paragraph").value,t=$("noteTitle").value,n=$("noteText").value;if(!p&&!t&&!n)return;state.notes.unshift({p,t,n});$("paragraph").value=$("noteTitle").value=$("noteText").value="";renderNotes();save()};
 function renderNotes(){$("notesList").innerHTML=state.notes.map((n,i)=>`<div class="panel"><div class="row"><b>${n.p?"§ "+escapeHtml(n.p):"Note"} ${escapeHtml(n.t||"")}</b><button class="danger" data-note="${i}">Supprimer</button></div><p>${escapeHtml(n.n||"")}</p></div>`).join("");$("notesList").querySelectorAll("[data-note]").forEach(b=>b.onclick=()=>{state.notes.splice(+b.dataset.note,1);renderNotes();save()})}
-load();renderDisc();renderList("weapons");renderList("items");renderNotes();$("quotient").value=(+$("hab").value||0)-(+$("enemyHab").value||0);clampStats();
+load();renderDisc();renderList("weapons");renderList("items");renderNotes();renderCharacterUI();updateAccountUI();$("quotient").value=(+$("hab").value||0)-(+$("enemyHab").value||0);clampStats();
 if(state.fight){$("fightPanel").classList.remove("hidden");updateFight()}
 // Charge Supabase en arrière-plan pour ne jamais bloquer les commandes de l'application.
 function initializeSupabase(){
@@ -142,6 +195,7 @@ function initializeSupabase(){
       supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
       supabaseClient.auth.onAuthStateChange((_event,session)=>{
         currentUser=session?.user||null;
+        updateAccountUI();
         if(currentUser)setTimeout(()=>cloudLoad(),0);
         else $("accountStatus").textContent="Non connecté — sauvegarde locale uniquement.";
       });
