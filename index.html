@@ -124,13 +124,15 @@ fields.slice(0,5).forEach(k=>$(k).addEventListener("input",()=>{renderCharacterS
 // Table des Coups Portés transcrite depuis la photo fournie par l'utilisateur.
 // Chaque case contient les pertes E (ennemi) et LS (Loup Solitaire).
 // Les lignes suivent l'ordre imprimé : 1,2,3,4,5,6,7,8,9,0.
+// Corrections confirmées : hasard 6 / -10/-9 = E -3 LS -6 ; -8/-7 = E -3 LS -5 ; -6/-5 = E -5 LS -4.
+// Hasard 8 / -4/-3 = E -8 LS -1.
 const HIT_TABLE_NEG = [
  [[0,'T'],[0,'T'],[0,-8],[0,-6],[-1,-6],[-2,-5]],
  [[0,'T'],[0,-8],[0,-7],[-1,-6],[-2,-5],[-3,-5]],
  [[0,-8],[0,-7],[-1,-6],[-2,-5],[-3,-5],[-4,-4]],
  [[0,-8],[-1,-7],[-2,-6],[-3,-5],[-4,-4],[-5,-4]],
  [[-1,-7],[-2,-6],[-3,-5],[-4,-4],[-5,-4],[-6,-3]],
- [[-2,-6],[-3,-6],[-4,-5],[-5,-4],[-6,-3],[-7,-2]],
+ [[-2,-6],[-3,-6],[-3,-5],[-5,-4],[-6,-3],[-7,-2]], // hasard 6 : corrections vérifiées par l'utilisateur
  [[-3,-5],[-4,-5],[-5,-4],[-6,-3],[-7,-2],[-8,-2]],
  [[-4,-4],[-5,-4],[-6,-3],[-7,-2],[-8,-1],[-9,-1]],
  [[-5,-3],[-6,-3],[-7,-2],[-8,0],[-9,0],[-10,0]],
