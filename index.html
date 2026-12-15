@@ -93,11 +93,10 @@ footer{text-align:center;color:var(--muted);font-size:11px;padding:10px}
 </div></section>
 <footer>Progression enregistrée sur cet appareil et, après connexion, dans ton compte en ligne.</footer>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SUPABASE_URL = "https://emaffqojvgrqocriunym.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_J6zbLEsabLIp0HALhznHMw_NuSxibPW";
-const supabase = window.supabase?.createClient ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+let supabase = null;
 let currentUser = null;
 let cloudTimer = null;
 const $=id=>document.getElementById(id);
@@ -114,7 +113,7 @@ async function accountAction(buttonId,action){const button=$(buttonId);if(!supab
 $("signUp").type="button";$("signUp").onclick=()=>accountAction("signUp","signup");
 $("signIn").type="button";$("signIn").onclick=()=>accountAction("signIn","signin");
 $("signOut").type="button";$("signOut").onclick=async()=>{if(!supabase){$("accountStatus").textContent="Service Supabase indisponible.";return}try{const {error}=await supabase.auth.signOut();if(error)throw error;currentUser=null;$("accountStatus").textContent="Déconnecté — sauvegarde locale uniquement."}catch(e){$("accountStatus").textContent="Erreur de déconnexion : "+(e.message||String(e))}};
-if(supabase)supabase.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null;if(currentUser)setTimeout(()=>cloudLoad(),0);else $("accountStatus").textContent="Non connecté — sauvegarde locale uniquement."});
+
 function load(){try{const s=JSON.parse(localStorage.getItem("loneWolfCompanion")||"{}");state={...state,...s};}catch(e){} fields.forEach(k=>{if(state[k]!==undefined)$(k).value=state[k]});}
 function clampStats(){let max=Math.max(0,+$("endMax").value||0);$("end").value=Math.min(max,Math.max(0,+$("end").value||0));$("or").value=Math.min(50,Math.max(0,+$("or").value||0));$("endDisplay").textContent=$("end").value;$("habDisplay").textContent=$("hab").value;save()}
 function renderDisc(){ $("disciplines").innerHTML=disciplines.map(d=>`<label><input class="disc" type="checkbox" value="${d}" style="width:auto;margin-right:6px" ${state.disciplines.includes(d)?"checked":""}>${d}</label>`).join("");document.querySelectorAll(".disc").forEach(x=>x.addEventListener("change",save));}
@@ -136,6 +135,31 @@ $("addNote").onclick=()=>{let p=$("paragraph").value,t=$("noteTitle").value,n=$(
 function renderNotes(){$("notesList").innerHTML=state.notes.map((n,i)=>`<div class="panel"><div class="row"><b>${n.p?"§ "+escapeHtml(n.p):"Note"} ${escapeHtml(n.t||"")}</b><button class="danger" data-note="${i}">Supprimer</button></div><p>${escapeHtml(n.n||"")}</p></div>`).join("");$("notesList").querySelectorAll("[data-note]").forEach(b=>b.onclick=()=>{state.notes.splice(+b.dataset.note,1);renderNotes();save()})}
 load();renderDisc();renderList("weapons");renderList("items");renderNotes();$("quotient").value=(+$("hab").value||0)-(+$("enemyHab").value||0);clampStats();
 if(state.fight){$("fightPanel").classList.remove("hidden");updateFight()}
-refreshAuth();
+// Charge Supabase en arrière-plan pour ne jamais bloquer les commandes de l'application.
+function initializeSupabase(){
+  if(window.supabase?.createClient){
+    try{
+      supabase=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+      supabase.auth.onAuthStateChange((_event,session)=>{
+        currentUser=session?.user||null;
+        if(currentUser)setTimeout(()=>cloudLoad(),0);
+        else $("accountStatus").textContent="Non connecté — sauvegarde locale uniquement.";
+      });
+      refreshAuth();
+    }catch(e){$("accountStatus").textContent="Erreur d'initialisation Supabase : "+(e.message||String(e));}
+    return;
+  }
+  $("accountStatus").textContent="Chargement du service de compte…";
+  const script=document.createElement("script");
+  script.src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+  script.async=true;
+  script.onload=()=>{
+    if(window.supabase?.createClient)initializeSupabase();
+    else $("accountStatus").textContent="Le service de compte n'a pas pu démarrer. La sauvegarde locale reste disponible.";
+  };
+  script.onerror=()=>{$("accountStatus").textContent="Impossible de charger le service de compte (réseau ou bloqueur). Les fonctions locales restent disponibles.";};
+  document.head.appendChild(script);
+}
+initializeSupabase();
 </script>
 </body></html>
