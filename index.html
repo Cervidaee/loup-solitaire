@@ -18,8 +18,8 @@ header{position:relative;padding-right:90px}
 .settings-card h2{margin-bottom:8px}
 .settings-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #b49364}
 .settings-row input[type=checkbox]{width:22px;height:22px;accent-color:#87352a}
-#musicFrame{width:220px;height:220px;border:0;border-radius:5px}
-.music-player{position:fixed;left:-240px;top:0;width:220px;height:220px;opacity:.01;pointer-events:none;z-index:1}
+#musicFrame{width:100%;height:180px;border:0;border-radius:5px}
+.music-player{position:static;width:100%;height:auto;opacity:1;pointer-events:auto;margin:10px 0}
 .text-entry-overlay{position:fixed;inset:0;background:#160f0bcc;z-index:30;display:grid;place-items:center;padding:16px}
 .text-entry-card{width:min(440px,100%);background:linear-gradient(135deg,#f4e4c2,#dfc18d);border:2px solid #8e6a42;padding:18px;border-radius:8px;box-shadow:0 12px 40px #0009;color:#332315}
 .text-entry-card h2{margin-bottom:12px}
@@ -38,13 +38,14 @@ button:active{filter:brightness(.92)}
  <div class="settings-card">
   <div class="topline"><h2 id="settingsTitle">Options de l'aventure</h2><button id="closeSettings" class="ghost" type="button">✕</button></div>
   <div class="settings-row"><div><strong>Musique d'ambiance</strong><div class="muted">Ambiance médiévale depuis YouTube.</div></div><input id="musicToggle" type="checkbox" aria-label="Activer la musique"></div>
-  <div class="settings-row"><div><strong>Effets sonores</strong><div class="muted">Clics, ouverture du combat et lancer de dés.</div></div><input id="sfxToggle" type="checkbox" checked aria-label="Activer les effets sonores"></div>
+  <div class="settings-row"><div><strong>Effets sonores</strong><div class="muted">Clics, dés, blessures, rage et victoire.</div></div><input id="sfxToggle" type="checkbox" checked aria-label="Activer les effets sonores"></div>
+  <div id="musicContainer" class="music-player hidden"><iframe id="musicFrame" title="Ambiance médiévale" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe><p class="muted">Sur iPhone, appuie sur Lecture dans le lecteur YouTube. La lecture automatique et le son en arrière-plan dépendent des réglages du navigateur.</p></div>
   <div class="actions"><button id="manageSavesButton" type="button">Gérer mes sauvegardes</button></div>
   <p class="muted">La musique démarre uniquement après activation. La lecture dépend des règles d'intégration et de disponibilité de YouTube.</p>
   <div class="actions"><button id="closeSettingsBottom" class="primary" type="button">Terminé</button></div>
  </div>
 </div>
-<div id="musicContainer" class="music-player hidden" aria-hidden="true"><iframe id="musicFrame" title="Ambiance médiévale" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+<div id="combatOutcome" class="settings-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="outcomeTitle"><div class="settings-card center"><div id="outcomeIcon" style="font-size:52px">🏆</div><h2 id="outcomeTitle">Victoire !</h2><p id="outcomeMessage" class="muted">Ton adversaire est vaincu.</p><div class="slot"><strong>Endurance restante : <span id="outcomeEndurance">0</span></strong></div><button id="outcomeContinue" class="primary" type="button">Continuer l'aventure</button></div></div>
 <div id="textEntryOverlay" class="text-entry-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="textEntryTitle">
  <div class="text-entry-card"><h2 id="textEntryTitle">Saisir une information</h2><label id="textEntryLabel" for="textEntryInput">Nom</label><input id="textEntryInput" type="text" maxlength="120"><div class="actions"><button id="textEntryCancel" type="button">Annuler</button><button id="textEntryConfirm" class="primary" type="button">Valider</button></div></div>
 </div>
@@ -158,7 +159,10 @@ $("startFight").onclick=()=>{let q=(+$('hab').value||0)+(+$('bonus').value||0)-(
 function updateFight(doSave=true){let f=state.fight;if(!f)return;$("heroFightEnd").textContent=f.hero;$("enemyFightEnd").textContent=f.enemy;$("round").textContent=f.round;$("fightQ").textContent=f.q>0?"+"+f.q:f.q;$("quotient").value=f.q;$("end").value=f.hero;$("fightMessage").textContent=f.hero<=0?"Loup Solitaire a succombé.":f.enemy<=0?"Ennemi vaincu !":f.pending?"Résultat de l'assaut prêt.":"Prêt pour le prochain assaut.";$("roll").disabled=f.hero<=0||f.enemy<=0||f.pending;$("flee").disabled=f.hero<=0||f.enemy<=0||!f.pending;if(f.pending){$("assaultResult").classList.remove("hidden");$("assaultResultTitle").textContent=`Dé ${f.lastDie} · Quotient ${f.q>0?'+'+f.q:f.q}`;$("assaultResultText").textContent=`Ennemi : ${formatHit(f.pendingLossE)}. Loup Solitaire : ${formatHit(f.pendingLossLS)}.`}renderCharacterStats();if(doSave)saveCurrent()}
 function resolveAssault(die){const f=state.fight;if(!f||f.pending||f.hero<=0||f.enemy<=0)return;const row=hitRow(die),col=hitColumn(f.q),cell=f.q<0?HIT_TABLE_NEG[row][col]:HIT_TABLE_POS[row][col];f.pending=true;f.lastDie=die;f.pendingLossE=cell[0];f.pendingLossLS=cell[1];const eText=formatHit(cell[0]),lsText=formatHit(cell[1]);$("assaultResultTitle").textContent=`Dé ${die} · Quotient ${f.q>0?'+'+f.q:f.q}`;$("assaultResultText").textContent=`Ennemi : ${eText}. Loup Solitaire : ${lsText}.`;$("assaultResult").classList.remove("hidden");updateFight(false);saveCurrent()}
 $("roll").onclick=()=>{const die=$("dice");die.classList.remove("rolling");void die.offsetWidth;die.classList.add("rolling");playDiceSound();const result=Math.floor(Math.random()*10);die.textContent="🎲";setTimeout(()=>{die.textContent=String(result);die.classList.remove("rolling");resolveAssault(result)},680)};
-function finishAssault(flee=false){const f=state.fight;if(!f||!f.pending)return;if(flee){if(!confirm("La fuite est-elle autorisée par le paragraphe ? L'ennemi ne perdra aucun point pendant cet assaut."))return;f.hero=applyHitValue(f.hero,f.pendingLossLS);$("fightMessage").textContent=f.hero<=0?"Loup Solitaire a succombé.":"Fuite effectuée : seul le résultat de Loup Solitaire est appliqué.";$("assaultResultText").textContent+=" Fuite : l'ennemi ne subit aucune perte."}else{f.enemy=applyHitValue(f.enemy,f.pendingLossE);f.hero=applyHitValue(f.hero,f.pendingLossLS)}f.pending=false;f.pendingLossE=null;f.pendingLossLS=null;f.round++;updateFight();if(f.hero<=0||f.enemy<=0){$("fightMessage").textContent=f.hero<=0&&f.enemy<=0?"Les deux combattants sont tombés.":f.hero<=0?"Loup Solitaire a succombé.":"Ennemi vaincu !"}$("assaultResult").classList.remove("hidden");saveCurrent()}
+function finishAssault(flee=false){const f=state.fight;if(!f||!f.pending)return;if(flee){if(!confirm("La fuite est-elle autorisée par le paragraphe ? L'ennemi ne perdra aucun point pendant cet assaut."))return;f.hero=applyHitValue(f.hero,f.pendingLossLS);$("fightMessage").textContent=f.hero<=0?"Loup Solitaire a succombé.":"Fuite effectuée : seul le résultat de Loup Solitaire est appliqué.";$("assaultResultText").textContent+=" Fuite : l'ennemi ne subit aucune perte."}else{const lossE=f.pendingLossE,lossLS=f.pendingLossLS;f.enemy=applyHitValue(f.enemy,lossE);f.hero=applyHitValue(f.hero,lossLS);const eLoss=lossAmount(lossE),lsLoss=lossAmount(lossLS);if(lsLoss>eLoss)playPainSound();else if(eLoss>lsLoss)playEnemyRageSound();else playClashSound()}f.pending=false;f.pendingLossE=null;f.pendingLossLS=null;f.round++;updateFight();saveCurrent();if(f.hero<=0||f.enemy<=0){if(f.hero<=0&&f.enemy<=0)showCombatOutcome("draw");else if(f.hero<=0)showCombatOutcome("defeat");else showCombatOutcome("victory")}else{$("assaultResult").classList.remove("hidden")}}
+function lossAmount(v){return v==='T'?Infinity:Math.abs(Number(v)||0)}
+function showCombatOutcome(type){const victory=type==='victory',draw=type==='draw';$("outcomeIcon").textContent=victory?'🏆':draw?'⚔️':'💀';$("outcomeTitle").textContent=victory?'Victoire !':draw?'Combat terminé':'Loup Solitaire est vaincu';$("outcomeMessage").textContent=victory?'Ton adversaire est vaincu. Tu peux reprendre ton aventure.':draw?'Les deux combattants sont tombés.':'Ton Endurance est tombée à zéro. Cette aventure s’arrête ici.';$("outcomeEndurance").textContent=state.fight?.hero??state.end;$("outcomeContinue").textContent=victory?'Continuer l’aventure':'Fermer le combat';$("combatOutcome").dataset.result=type;$("combatOutcome").classList.remove('hidden');if(victory)playVictorySound();else if(!draw)playDefeatSound()}
+$("outcomeContinue").onclick=()=>{$("combatOutcome").classList.add('hidden');const type=$("combatOutcome").dataset.result;if(type==='victory'||type==='draw'||type==='defeat'){if(state.fight){state.end=state.fight.hero;state.fight=null;}$("fightPanel").classList.add('hidden');$("dice").textContent='🎲';$("assaultResult").classList.add('hidden');saveCurrent();renderCharacterStats();}};
 $("applyLoss").onclick=()=>finishAssault(false);$("flee").onclick=()=>finishAssault(true);
 $("resetFight").onclick=()=>{state.fight=null;$("fightPanel").classList.add("hidden");$("dice").textContent="🎲";$("assaultResult").classList.add("hidden");saveCurrent()};
 $("addWeapon").onclick=()=>{if(state.weapons.length>=2)return alert("Deux armes maximum.");openTextEntry("Ajouter une arme","Nom de l'arme", "",v=>{if(v.trim()){state.weapons.push(v.trim());renderList("weapons");saveCurrent()}})};
@@ -179,14 +183,19 @@ function tone(freq,duration=0.08,wave="sine",volume=0.045,delay=0){
 function playClickSound(){tone(640,.045,"triangle",.025)}
 function playCombatSound(){tone(110,.16,"triangle",.06);tone(165,.22,"sawtooth",.035,.10)}
 function playDiceSound(){if(!soundPrefs.sfx)return;for(let i=0;i<5;i++){tone(180+Math.random()*180,.045,"square",.018,i*.075)}tone(520,.10,"triangle",.035,.42)}
+function playPainSound(){if(!soundPrefs.sfx)return;tone(150,.22,"sawtooth",.055);tone(95,.34,"triangle",.05,.16);tone(70,.28,"sine",.04,.34)}
+function playEnemyRageSound(){if(!soundPrefs.sfx)return;tone(85,.24,"sawtooth",.06);tone(125,.18,"square",.035,.12);tone(65,.32,"sawtooth",.05,.28)}
+function playClashSound(){if(!soundPrefs.sfx)return;tone(780,.045,"square",.025);tone(420,.12,"triangle",.035,.04)}
+function playVictorySound(){if(!soundPrefs.sfx)return;[392,494,587,784].forEach((n,i)=>tone(n,.22,"triangle",.045,i*.13))}
+function playDefeatSound(){if(!soundPrefs.sfx)return;[220,185,147,110].forEach((n,i)=>tone(n,.28,"sawtooth",.045,i*.16))}
 function setMusicEnabled(on){
  soundPrefs.music=!!on;persistSoundPrefs();$("musicToggle").checked=soundPrefs.music;
  $("musicContainer").classList.toggle("hidden",!soundPrefs.music);
  const frame=$("musicFrame");
- if(soundPrefs.music){if(!frame.src)frame.src="https://www.youtube-nocookie.com/embed/0wIC1_wG7_o?autoplay=1&controls=1&rel=0";}
+ if(soundPrefs.music){if(!frame.src)frame.src="https://www.youtube-nocookie.com/embed/0wIC1_wG7_o?autoplay=0&controls=1&rel=0";}
  else {frame.removeAttribute("src");}
 }
-function openSettings(){$("settingsOverlay").classList.remove("hidden");$("sfxToggle").checked=!!soundPrefs.sfx;$("musicToggle").checked=!!soundPrefs.music;$("musicContainer").classList.toggle("hidden",!soundPrefs.music);if(soundPrefs.music&& !$("musicFrame").src)$("musicFrame").src="https://www.youtube-nocookie.com/embed/0wIC1_wG7_o?autoplay=1&controls=1&rel=0"}
+function openSettings(){$("settingsOverlay").classList.remove("hidden");$("sfxToggle").checked=!!soundPrefs.sfx;$("musicToggle").checked=!!soundPrefs.music;$("musicContainer").classList.toggle("hidden",!soundPrefs.music);if(soundPrefs.music&& !$("musicFrame").src)$("musicFrame").src="https://www.youtube-nocookie.com/embed/0wIC1_wG7_o?autoplay=0&controls=1&rel=0"}
 $("openSettings").onclick=()=>{playClickSound();openSettings()};
 $("closeSettings").onclick=$("closeSettingsBottom").onclick=()=>{$("settingsOverlay").classList.add("hidden");playClickSound()};
 $("settingsOverlay").addEventListener("click",e=>{if(e.target===$("settingsOverlay"))$("settingsOverlay").classList.add("hidden")});
