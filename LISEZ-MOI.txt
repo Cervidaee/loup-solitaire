@@ -1,0 +1,23 @@
+LOUP SOLITAIRE — VERSION À FICHIERS SÉPARÉS
+
+Contenu :
+- index.html : structure des écrans
+- css/style.css : apparence graphique
+- js/app.js : personnages, sauvegardes, navigation, inventaire et journal
+- js/bestiary.js : bestiaire
+- js/combat.js : table des coups portés et gestion des combats
+- js/account.js : connexion et déconnexion
+- js/sound.js : effets sonores et ambiance
+- js/supabase.js : initialisation du client et chargement de session
+
+INSTALLATION
+1. Décompresser cette archive.
+2. Dans le dépôt GitHub du site, remplacer index.html et ajouter les dossiers css et js avec tous leurs fichiers.
+3. Conserver les noms et l'arborescence exactement comme dans l'archive.
+4. Dans GitHub Desktop : Commit to main, puis Push origin.
+5. Attendre la publication GitHub Pages et recharger le site avec Ctrl+F5.
+
+IMPORTANT
+- Ne téléverser pas seulement index.html : les fichiers css/ et js/ sont nécessaires.
+- La structure et les fonctionnalités existantes sont conservées ; cette opération est une réorganisation technique, pas une refonte.
+- La syntaxe JavaScript a été vérifiée avec Node.js. Le comportement dans un navigateur et la synchronisation Supabase n'ont pas été testés ici.
