@@ -40,3 +40,21 @@ button:active{filter:brightness(.92)}
 .discipline-summary{display:flex;flex-wrap:wrap;gap:5px}.discipline-pill{display:inline-block;padding:5px 8px;border:1px solid #a98758;border-radius:20px;background:#d8bd8f;color:#543923;font:11px system-ui}
 .character-edit{margin-top:14px;border-top:1px solid #b49364;padding-top:10px}.character-edit summary{cursor:pointer;color:#6b4028;font:bold 13px system-ui;list-style:none}.character-edit summary::-webkit-details-marker{display:none}.character-edit summary:before{content:"＋";display:inline-grid;place-items:center;width:19px;height:19px;margin-right:7px;border:1px solid #a98758;border-radius:50%}.character-edit[open] summary:before{content:"−"}.character-edit .grid label{font-size:11px}
 @media(max-width:520px){.character-heading{padding-bottom:10px}.character-emblem{width:48px;height:48px;font-size:27px}.character-stats{gap:7px;margin:10px 0}.character-stat{padding:9px 5px}.character-stat>strong{font-size:26px}.equipment-summary strong{font-size:12px}}
+
+
+/* V20 — inventaire fidèle aux règles du livre */
+.inventory-title{margin-bottom:12px}.inventory-title h2{margin-bottom:4px}
+.inventory-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.inventory-panel{min-width:0;padding:12px;border:1px solid #b08a58;border-radius:6px;background:linear-gradient(145deg,#f3e2bf,#ead3a7)}
+.inventory-panel h3{margin:0;font-size:17px}.inventory-panel h4{margin:14px 0 6px;color:#603a24;font-size:14px}
+.inventory-panel>.section-heading{margin-bottom:6px}
+.inventory-panel>button{width:100%;margin-top:8px}
+.inventory-entry{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid #c5a77a}
+.inventory-entry:last-child{border-bottom:0}.inventory-entry-main{flex:1;min-width:0;overflow-wrap:anywhere}.inventory-entry-main strong{display:block;color:#4e321e;font-size:14px}
+.inventory-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.inventory-entry-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px;max-width:60%}.inventory-entry-actions button{padding:7px 8px;font-size:12px;box-shadow:none}
+.meal-card{display:flex;align-items:center;justify-content:space-between;padding:10px;background:#f1dfba;border:1px solid #b99a6b;border-radius:5px}.meal-number{font-size:23px;color:#67351f;font-variant-numeric:tabular-nums}
+.inventory-actions{display:flex;gap:6px;margin-top:8px}.inventory-actions button{flex:1;padding:8px 5px;font-size:12px}
+.inventory-rule{margin:9px 0 0;padding:8px 9px;border-left:3px solid #8d432d;background:#dfc99e;color:#654b31;font:12px/1.4 system-ui}
+.gold-display{display:flex;align-items:baseline;gap:9px;padding:12px;background:#f1dfba;border:1px solid #b99a6b;border-radius:5px}.gold-display strong{font-size:30px;color:#67351f;font-variant-numeric:tabular-nums}.gold-display span{font:12px system-ui;color:#654b31}
+.inventory-panel button:disabled{opacity:.48;cursor:not-allowed;filter:grayscale(.4)}
+@media(max-width:620px){.inventory-grid{grid-template-columns:1fr}.inventory-entry{display:block}.inventory-entry-actions{max-width:none;justify-content:flex-start;margin-top:7px}.inventory-actions{flex-wrap:wrap}.inventory-actions button{min-width:28%}}
