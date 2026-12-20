@@ -21,7 +21,35 @@ const starterBestiary=[
  {bookKey:"mdt2-p469",name:"Drakkar & Giaks",hab:16,end:25,count:3,paragraph:469,rule:"Trois ennemis combattus comme un seul adversaire."}
 ];
 function seedBestiary(){let changed=false;for(const item of starterBestiary){let found=bestiary.find(e=>e.bookKey===item.bookKey);if(!found){found=bestiary.find(e=>e.name===item.name&&Number(e.hab)===item.hab&&Number(e.end)===item.end)}if(found){if(!found.bookKey){Object.assign(found,item);changed=true}}else{bestiary.push({id:id(),...item});changed=true}}return changed}
-function renderBestiary(){const select=$("bestiarySelect");if(!select)return;const keep=selectedBestiaryId||select.value,query=($("bestiarySearch")?.value||"").trim().toLocaleLowerCase("fr");const sorted=bestiary.slice().sort((a,b)=>(a.name||"").localeCompare(b.name||"","fr"));const filtered=sorted.filter(e=>!query||(e.name||"").toLocaleLowerCase("fr").includes(query)||String(e.paragraph||"").includes(query));select.innerHTML='<option value="">— Choisir un ennemi —</option>'+filtered.map(e=>`<option value="${escapeHtml(e.id)}">${escapeHtml(e.name)}${e.paragraph?` · §${e.paragraph}`:""} · HAB ${e.hab} · END ${e.end}</option>`).join("");if(keep&&filtered.some(e=>e.id===keep))select.value=keep;else if(keep&&bestiary.some(e=>e.id===keep)){select.innerHTML='<option value="">— Choisir un ennemi —</option>'+sorted.map(e=>`<option value="${escapeHtml(e.id)}">${escapeHtml(e.name)}${e.paragraph?` · §${e.paragraph}`:""} · HAB ${e.hab} · END ${e.end}</option>`).join("");select.value=keep}else{select.value="";selectedBestiaryId=null}const selected=bestiary.find(e=>e.id===select.value);$("bestiaryDetail").textContent=selected?`${selected.paragraph?`Paragraphe ${selected.paragraph} · `:""}${selected.count>1?`${selected.count} adversaires · `:""}${selected.rule||"Aucune particularité enregistrée."}`:"Choisis un ennemi pour afficher ses particularités.";$("bestiaryInfo").textContent=`${bestiary.length} fiche${bestiary.length>1?"s":""} disponible${bestiary.length>1?"s":""}. Les caractéristiques viennent de l'édition 2.0.`}
+function renderBestiary(){
+ const select=$("bestiarySelect");
+ if(!select)return;
+ const keep=selectedBestiaryId||select.value;
+ const query=($("bestiarySearch")?.value||"").trim().toLocaleLowerCase("fr");
+ const byParagraph=(a,b)=>{
+  const pa=Number(a.paragraph)||Number.MAX_SAFE_INTEGER;
+  const pb=Number(b.paragraph)||Number.MAX_SAFE_INTEGER;
+  return pa-pb||(a.name||"").localeCompare(b.name||"","fr");
+ };
+ const filtered=bestiary.slice().sort(byParagraph).filter(e=>
+  !query||(e.name||"").toLocaleLowerCase("fr").includes(query)||String(e.paragraph||"").includes(query)
+ );
+ const groups=new Map();
+ for(const e of filtered){
+  const key=e.paragraph?`§${e.paragraph}`:"Sans numéro de paragraphe";
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push(e);
+ }
+ const options=[...groups.entries()].map(([label,entries])=>
+  `<optgroup label="${escapeHtml(label)}">${entries.map(e=>`<option value="${escapeHtml(e.id)}">${escapeHtml(e.name)} · HAB ${e.hab} · END ${e.end}${Number(e.count)>1?` · ${e.count} ennemis`:""}</option>`).join("")}</optgroup>`
+ ).join("");
+ select.innerHTML='<option value="">— Choisir un ennemi —</option>'+options;
+ if(keep&&filtered.some(e=>e.id===keep))select.value=keep;
+ else{select.value="";selectedBestiaryId=null}
+ const selected=bestiary.find(e=>e.id===select.value);
+ $("bestiaryDetail").textContent=selected?`${selected.paragraph?`Paragraphe ${selected.paragraph} · `:""}${selected.count>1?`${selected.count} adversaires · `:""}${selected.rule||"Aucune particularité enregistrée."}`:"Choisis un ennemi pour afficher ses particularités.";
+ $("bestiaryInfo").textContent=`${bestiary.length} fiche${bestiary.length>1?"s":""} disponible${bestiary.length>1?"s":""}, classée${bestiary.length>1?"s":""} par numéro de paragraphe. Les fiches sans numéro sont placées à la fin.`;
+}
 function getBestiaryForm(){const name=$("enemyName").value.trim(),hab=Number($("enemyHab").value),end=Number($("enemyEnd").value);if(!name){alert("Saisis le nom de l'ennemi.");return null}if(!Number.isFinite(hab)||hab<0||!Number.isFinite(end)||end<1){alert("Vérifie l'HABILETÉ et l'ENDURANCE de l'ennemi.");return null}return {name,hab:Math.floor(hab),end:Math.floor(end),count:Math.max(1,Math.min(99,Math.floor(+$("enemyCount").value||1)))}}
 function persistBestiary(){persistLocal();cloudSave();renderBestiary()}
 $("bestiarySearch").addEventListener("input",()=>{selectedBestiaryId=null;renderBestiary()});$("bestiarySelect").addEventListener("change",()=>{const e=bestiary.find(x=>x.id===$("bestiarySelect").value);selectedBestiaryId=e?.id||null;if(e){$("enemyName").value=e.name;$("enemyHab").value=e.hab;$("enemyEnd").value=e.end;$("enemyCount").value=e.count||1;$("quotient").value=(+$('hab').value||0)+(+$('bonus').value||0)-e.hab;renderBestiary();saveCurrent()}});
