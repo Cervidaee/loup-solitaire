@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#2b1d13">
+<title>Loup Solitaire — Compagnon</title>
+<link rel="stylesheet" href="css/style.css"></head>
+<body>
+<header><button id="openSettings" type="button">⚙ Options</button><small>AVENTURE • SOMMERLUND</small><h1>Loup Solitaire</h1><p>Les Maîtres des Ténèbres — compagnon de jeu</p></header>
+
+<div id="settingsOverlay" class="settings-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+ <div class="settings-card">
+  <div class="topline"><h2 id="settingsTitle">Options de l'aventure</h2><button id="closeSettings" class="ghost" type="button">✕</button></div>
+  <div class="settings-row"><div><strong>Musique d'ambiance</strong><div class="muted">Ambiance médiévale depuis YouTube.</div></div><input id="musicToggle" type="checkbox" aria-label="Activer la musique"></div>
+  <div class="settings-row"><div><strong>Effets sonores</strong><div class="muted">Clics, dés, blessures, rage et victoire.</div></div><input id="sfxToggle" type="checkbox" checked aria-label="Activer les effets sonores"></div>
+  <div id="musicContainer" class="music-player hidden"><iframe id="musicFrame" title="Ambiance médiévale" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe><p class="muted">Sur iPhone, appuie sur Lecture dans le lecteur YouTube. La lecture automatique et le son en arrière-plan dépendent des réglages du navigateur.</p></div>
+  <div class="actions"><button id="manageSavesButton" type="button">Gérer mes sauvegardes</button></div>
+  <p class="muted">La musique démarre uniquement après activation. La lecture dépend des règles d'intégration et de disponibilité de YouTube.</p>
+  <div class="actions"><button id="closeSettingsBottom" class="primary" type="button">Terminé</button></div>
+ </div>
+</div>
+<div id="combatOutcome" class="settings-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="outcomeTitle"><div class="settings-card center"><div id="outcomeIcon" style="font-size:52px">🏆</div><h2 id="outcomeTitle">Victoire !</h2><p id="outcomeMessage" class="muted">Ton adversaire est vaincu.</p><div class="slot"><strong>Endurance restante : <span id="outcomeEndurance">0</span></strong></div><button id="outcomeContinue" class="primary" type="button">Continuer l'aventure</button></div></div>
+<div id="textEntryOverlay" class="text-entry-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="textEntryTitle">
+ <div class="text-entry-card"><h2 id="textEntryTitle">Saisir une information</h2><label id="textEntryLabel" for="textEntryInput">Nom</label><input id="textEntryInput" type="text" maxlength="120"><div class="actions"><button id="textEntryCancel" type="button">Annuler</button><button id="textEntryConfirm" class="primary" type="button">Valider</button></div></div>
+</div>
+
+<main>
+<section id="loginScreen" class="screen paper">
+ <div class="center"><div class="brandmark">Loup Solitaire</div><div class="subtitle">Les Maîtres des Ténèbres</div><p class="muted">Ton compagnon d'aventure. Connecte-toi pour retrouver tes héros et tes sauvegardes.</p></div>
+ <h2>Connexion</h2><div class="field"><label for="accountEmail">Adresse e-mail</label><input id="accountEmail" type="email" autocomplete="email" placeholder="toi@exemple.fr"></div>
+ <div class="field"><label for="accountPassword">Mot de passe</label><input id="accountPassword" type="password" autocomplete="current-password" placeholder="Mot de passe"></div>
+ <div class="actions"><button class="primary" id="signIn">Se connecter</button><button id="signUp">Créer un compte</button></div><p id="accountStatus" class="status">Connexion sécurisée par Supabase.</p>
+</section>
+<section id="charactersScreen" class="screen paper hidden">
+ <div class="topline"><div><h2>Mes personnages</h2><p class="muted">Choisis le héros qui poursuivra l'aventure.</p></div><button class="ghost" id="signOut">Déconnexion</button></div>
+ <div id="charactersList"></div><div class="actions"><button class="primary" id="showCreateCharacter">＋ Créer un personnage</button></div>
+ <div id="createCharacterPanel" class="slot hidden"><h3>Créer un nouveau héros</h3><div class="field"><label for="characterNameInput">Nom du personnage</label><input id="characterNameInput" maxlength="40" placeholder="Ex. Loup Solitaire"></div><p class="muted">Deux tirages de la table de hasard : HABILETÉ = 1d10 + 10 ; ENDURANCE = 1d10 + 20.</p><div class="actions"><button class="primary" id="createCharacter">Créer le personnage et lancer les dés</button><button id="cancelCreate">Annuler</button></div><p id="creationResult" class="muted"></p></div>
+</section>
+<section id="savesScreen" class="screen paper hidden">
+ <div class="topline"><div><h2 id="savesTitle">Mes aventures</h2><p class="muted">Choisis une sauvegarde pour reprendre ta partie.</p></div><div class="actions" style="margin:0"><button id="backToAdventure" class="hidden">← Retour au jeu</button><button id="backCharacters">← Personnages</button></div></div>
+ <div id="savesList"></div><div class="actions"><button class="primary" id="newSave">＋ Créer une sauvegarde</button><button class="danger" id="deleteSelectedCharacter">Supprimer ce personnage</button></div>
+ <p class="muted">La progression est enregistrée automatiquement dans la sauvegarde active. Créer une sauvegarde manuelle conserve un nouveau point de reprise. Trois points maximum par personnage : le plus ancien est remplacé au quatrième.</p>
+</section>
+<section id="adventureScreen" class="hidden">
+ <nav class="tabs"><button data-tab="personnage" class="active">Personnage</button><button data-tab="combat">Combat</button><button data-tab="inventaire">Inventaire</button><button data-tab="journal">Journal</button></nav>
+ <section id="personnage" class="paper gameTab">
+   <div class="character-heading">
+    <div class="character-emblem" aria-hidden="true">🐺</div>
+    <div class="character-identity"><span class="eyebrow">FICHE D’AVENTURIER</span><h2 id="characterNameDisplay">Mon personnage</h2><p>Guerrier Kaï · Sommerlund</p></div>
+   </div>
+   <div class="character-stats">
+    <div class="character-stat"><span>HABILETÉ</span><strong id="habDisplay">15</strong></div>
+    <div class="character-stat endurance-stat"><span>ENDURANCE</span><strong><span id="endDisplay">25</span><small> / <span id="endMaxDisplay">25</span></small></strong></div>
+   </div>
+   <div class="health-block"><div class="health-label"><span>ÉTAT DE SANTÉ</span><strong id="healthPercent">100 %</strong></div><div class="health-track" role="progressbar" aria-label="Endurance restante" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="healthProgress"><span id="healthBar"></span></div></div>
+   <div class="resource-row">
+    <div class="resource-chip"><span aria-hidden="true">🍖</span><div><small>REPAS</small><strong id="repasDisplay">0</strong></div></div>
+    <div class="resource-chip"><span aria-hidden="true">🪙</span><div><small>PIÈCES D’OR</small><strong id="orDisplay">0</strong></div></div>
+   </div>
+   <div class="character-section">
+    <div class="section-heading"><h3>Équipement</h3><span class="section-hint">Sac et armes</span></div>
+    <div class="equipment-summary">
+     <div><small>ARMES</small><strong id="weaponSummary">Aucune arme</strong></div>
+     <div><small>SAC À DOS</small><strong id="itemSummary">0 objet</strong></div>
+    </div>
+   </div>
+   <div class="character-section">
+    <div class="section-heading"><h3>Disciplines Kaï</h3><span class="section-hint" id="disciplineCount">0 sélectionnée</span></div>
+    <div id="disciplineSummary" class="discipline-summary"><span class="muted">Aucune discipline sélectionnée.</span></div>
+   </div>
+   <details class="character-edit">
+    <summary>Modifier ma fiche</summary>
+    <div class="grid three" style="margin-top:12px"><div class="field"><label for="hab">Habileté</label><input id="hab" type="number" value="15"></div><div class="field"><label for="end">Endurance actuelle</label><input id="end" type="number" value="25"></div><div class="field"><label for="endMax">Endurance maximale</label><input id="endMax" type="number" value="25"></div></div>
+    <h3>Disciplines Kaï</h3><div class="grid" id="disciplines"></div>
+    <div class="grid"><div class="field"><label for="or">Pièces d'or</label><input id="or" type="number" min="0" max="50" value="0"></div><div class="field"><label for="repas">Repas</label><input id="repas" type="number" min="0" value="0"></div></div>
+   </details>
+   <p class="muted" id="saveState">Progression sauvegardée automatiquement.</p>
+  </section>
+  <section id="combat" class="paper gameTab hidden"><h2>Combat</h2>
+ <div id="fightSetup"><p class="combat-intro">« Prépare ton arme, Loup Solitaire… »</p><div class="slot" id="bestiaryBox"><h3 style="margin-top:0">Mon bestiaire</h3><div class="field"><label for="bestiarySearch">Rechercher un ennemi ou un paragraphe</label><input id="bestiarySearch" type="search" placeholder="Ex. Vordak ou 431" autocomplete="off"></div><div class="field"><label for="bestiarySelect">Choisir un ennemi</label><select id="bestiarySelect"><option value="">— Choisir un ennemi —</option></select></div><p class="muted" id="bestiaryDetail" aria-live="polite">Choisis un ennemi pour afficher ses particularités.</p><p class="muted">Les règles spéciales sont rappelées ici ; applique-les selon le paragraphe du livre. Elles ne sont pas encore automatisées.</p><div class="actions"><button type="button" id="editBestiaryEnemy">Enregistrer les modifications</button></div><p class="muted" id="bestiaryInfo">Les ennemis enregistrés seront disponibles pour tous tes personnages.</p></div><div class="field"><label for="enemyName">Nom de l'ennemi / du groupe</label><input id="enemyName" type="text" maxlength="80" placeholder="Ex. Gloks d'assaut"></div><div class="grid"><div class="field"><label for="enemyCount">Nombre d'ennemis</label><input id="enemyCount" type="number" min="1" max="99" step="1" value="1"><small class="muted">Le groupe partage une seule HABILETÉ et une ENDURANCE commune.</small></div><div class="field"><label for="enemyHab">HABILETÉ commune</label><input id="enemyHab" type="number" min="0" value="10"></div><div class="field"><label for="enemyEnd">ENDURANCE commune du groupe</label><input id="enemyEnd" type="number" min="1" value="10"></div></div><div class="grid"><div class="field"><label for="bonus">Bonus / malus d'HABILETÉ</label><input id="bonus" type="number" value="0"></div><div class="field"><label for="quotient">Quotient d'Attaque calculé</label><input id="quotient" readonly value="5"></div></div><p class="muted">Le Quotient d'Attaque = ton HABILETÉ + bonus/malus − HABILETÉ ennemie. Indique ici le bonus ou malus applicable selon les règles et la situation.</p><div class="actions"><button type="button" id="saveEnemyToBestiary">＋ Ajouter au bestiaire</button><button class="primary" id="startFight">⚔ Commencer le combat</button><button id="resetFight">Réinitialiser</button></div><p class="muted">Si tu ne l'enregistres pas, l'ennemi sera utilisé uniquement pour ce combat. Pour corriger une fiche, sélectionne-la dans le bestiaire puis utilise « Mettre à jour sa fiche ».</p></div>
+ <div id="fightPanel" class="slot hidden"><div class="actions" style="justify-content:flex-end;margin-bottom:8px"><button type="button" id="abandonFight">↩ Quitter ce combat</button></div><div class="center"><span class="tag">COMBAT EN COURS</span><h3 id="fightEnemyName" style="font-size:22px;margin:8px 0 12px">Adversaire</h3></div><div class="grid"><div class="combatant"><strong>Loup Solitaire</strong><div><span class="muted">ENDURANCE : </span><b id="heroFightEnd">25</b></div><div class="combat-meter"><span id="heroMeter"></span></div></div><div class="combatant"><strong id="enemyLabel">Ennemi</strong><div><span class="muted">ENDURANCE : </span><b id="enemyFightEnd">10</b></div><div class="combat-meter enemy"><span id="enemyMeter"></span></div></div></div><div class="topline" style="margin-top:12px"><span class="muted">Quotient d'Attaque</span><strong id="fightQ">+5</strong><span class="tag">Assaut <b id="round">1</b></span></div><div class="dice-wrap"><span id="dice" class="dice-cube" aria-live="polite">🎲</span><div><strong>Table de hasard</strong><div class="muted">Le dé virtuel lance un chiffre de 0 à 9 à chaque attaque.</div></div></div><button class="primary attack-button" id="roll" style="width:100%">⚔ À L'ATTAQUE !</button><p class="muted center" id="fightMessage">Le combat est prêt. Frappe pour lancer le dé.</p><div id="assaultResult" class="slot fight-result hidden" aria-live="polite"><h3 id="assaultResultTitle">Résultat de l'assaut</h3><p id="assaultResultText" class="muted"></p><div class="actions"><button class="primary" id="applyLoss">Appliquer les pertes</button><button id="flee" disabled>Fuir (si autorisé)</button></div></div><p class="muted">Les pertes sont calculées selon la Table des Coups Portés de ton édition. « T » signifie « tué sur le coup ».</p></div></section>
+ <section id="inventaire" class="paper gameTab hidden"><h2>Mon inventaire</h2><p class="muted">Maximum 2 armes, 8 objets dans le sac à dos (hors repas) et 50 pièces d'or.</p><h3>Armes</h3><div id="weapons"></div><button id="addWeapon">＋ Ajouter une arme</button><h3>Objets du sac à dos</h3><div id="items"></div><button id="addItem">＋ Ajouter un objet</button></section>
+ <section id="journal" class="paper gameTab hidden"><h2>Mon journal</h2><div class="slot"><div class="topline"><h3 style="margin:0">Chronique de l’aventure</h3><span class="tag" id="eventCount">0 événement</span></div><p class="muted">Les moments importants sont consignés automatiquement au fil de ta progression.</p><div id="autoJournal"><p class="muted">Aucun événement enregistré pour le moment.</p></div></div><h3>Notes personnelles</h3><div class="grid"><div class="field"><label>Paragraphe lu</label><input id="paragraph" type="number" placeholder="Ex. 301"></div><div class="field"><label>Repère / décision</label><input id="noteTitle" placeholder="Ex. Choix du chemin"></div></div><div class="field"><label>Notes</label><textarea id="noteText" placeholder="Tes notes, indices, objets à retenir…"></textarea></div><button class="primary" id="addNote">Ajouter au journal</button><div id="notesList"></div></section>
+</section>
+<div class="footer">Loup Solitaire — compagnon de jeu personnel</div>
+</main>
+<script src="js/app.js" defer></script>
+<script src="js/bestiary.js" defer></script>
+<script src="js/combat.js" defer></script>
+<script src="js/account.js" defer></script>
+<script src="js/sound.js" defer></script>
+<script src="js/supabase.js" defer></script></body></html>
