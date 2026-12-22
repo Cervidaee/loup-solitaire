@@ -2,7 +2,7 @@ const SUPABASE_URL="https://emaffqojvgrqocriunym.supabase.co";
 const SUPABASE_ANON_KEY="sb_publishable_J6zbLEsabLIp0HALhznHMw_NuSxibPW";
 let supabaseClient=null,currentUser=null,cloudTimer=null,characters=[],bestiary=[],selectedBestiaryId=null,selectedCharacterId=null,selectedSaveId=null,activeTab="personnage";
 const $=id=>document.getElementById(id);const fields=["hab","end","endMax","or","repas","enemyName","enemyCount","enemyHab","enemyEnd","bonus"];
-const disciplines=["Camouflage","Chasse","Sixième Sens","Orientation","Guérison","Maîtrise des armes","Puissance psychique","Communication animale","Bouclier psychique","Pistage"];
+const disciplines=["Camouflage","Chasse","Sixième Sens","Orientation","Guérison","Maîtrise des armes","Bouclier psychique","Puissance psychique","Communication animale","Maîtrise Psychique de la Matière"];
 let state=defaultState();function defaultState(){return {characterName:"",hab:15,end:25,endMax:25,or:0,repas:0,enemyName:"",enemyCount:1,enemyHab:10,enemyEnd:10,bonus:0,weapons:[],items:[],specialItems:[],equippedWeaponIndex:null,masteredWeaponIndex:null,backpackLost:false,notes:[],events:[],fight:null,disciplines:[]}}
 function id(){return (crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2))}
 function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -21,10 +21,49 @@ function normalizeInventoryState(){
  state.specialItems=state.specialItems.map(v=>typeof v==="string"?{name:v,description:""}:v).filter(v=>v&&typeof v.name==="string");
 }
 function collectState(){fields.forEach(k=>state[k]=$(k).value);state.enemyCount=Math.max(1,Math.min(99,Math.floor(+state.enemyCount||1)));state.hab=+state.hab||0;state.end=+state.end||0;state.endMax=+state.endMax||0;state.or=Math.max(0,Math.min(50,+state.or||0));state.repas=Math.max(0,Math.floor(+state.repas||0));state.disciplines=[...document.querySelectorAll(".disc:checked")].map(x=>x.value);normalizeInventoryState()}
-function renderDisc(){const el=$("disciplines");el.innerHTML=disciplines.map(d=>`<label><input class="disc" type="checkbox" value="${escapeHtml(d)}" style="width:auto;margin-right:6px" ${state.disciplines.includes(d)?"checked":""}>${escapeHtml(d)}</label>`).join("");el.querySelectorAll(".disc").forEach(x=>x.addEventListener("change",()=>{saveCurrent();renderInventory();renderCharacterStats()}))}
+function renderDisc(){const el=$("disciplines");el.innerHTML=disciplines.map(d=>`<label><input class="disc" type="checkbox" value="${escapeHtml(d)}" style="width:auto;margin-right:6px" ${state.disciplines.includes(d)?"checked":""}>${escapeHtml(d)}</label>`).join("");el.querySelectorAll(".disc").forEach(x=>x.addEventListener("change",()=>{saveCurrent();renderInventory();renderCharacterStats();refreshCombatPreview()}))}
 function backpackUsed(){return (state.items?.length||0)+Math.max(0,+state.repas||0)}
 function equipmentModifier(){const hasMastery=state.disciplines?.includes("Maîtrise des armes");if(state.equippedWeaponIndex===null)return -4;if(hasMastery&&state.masteredWeaponIndex===state.equippedWeaponIndex)return 2;return 0}
 function equipmentModifierText(){const mod=equipmentModifier();return mod>0?"+2 HABILETÉ — arme portée et maîtrisée":mod<0?"−4 HABILETÉ — combat sans arme":"0 HABILETÉ — arme portée sans maîtrise adaptée"}
+function selectedCombatEnemy(){
+ const select=$("bestiarySelect"),key=select?.value||selectedBestiaryId;
+ const name=($("enemyName")?.value||"").trim().toLocaleLowerCase("fr-FR");
+ const selected=bestiary.find(e=>e.id===key);
+ if(selected&&(selected.name||"").trim().toLocaleLowerCase("fr-FR")===name)return selected;
+ return bestiary.find(e=>(e.name||"").trim().toLocaleLowerCase("fr-FR")===name)||null;
+}
+function calculateCombatModifiers(enemy=null,round=1){
+ const disciplines=state.disciplines||[],weapon=equipmentModifier();
+ const immune=!!enemy&&/insensible à la puissance psychique|insensible.*puissance psychique/i.test(enemy.rule||"");
+ const psychic=disciplines.includes("Puissance psychique")&&!immune?2:0;
+ const manual=Number($("bonus")?.value)||0;
+ let enemyRule=0;const key=enemy?.bookKey||"";
+ if(key==="mdt2-p45")enemyRule=2;
+ else if(key==="mdt2-p78")enemyRule=4;
+ else if(key==="mdt2-p191a"||key==="mdt2-p191b")enemyRule=1;
+ else if(key==="mdt2-p48"&&!disciplines.includes("Bouclier psychique"))enemyRule=-2;
+ else if(key==="mdt2-p431")enemyRule=round===1?2:(!disciplines.includes("Bouclier psychique")?-2:0);
+ return {base:Number($("hab")?.value)||0,weapon,psychic,enemyRule,manual,enemyHab:Number($("enemyHab")?.value)||0,immune,_hasShield:disciplines.includes("Bouclier psychique")};
+}
+function combatQuotient(m){return m.base+m.weapon+m.psychic+m.enemyRule+m.manual-m.enemyHab}
+function refreshCombatPreview(){
+ const m=calculateCombatModifiers(selectedCombatEnemy(),1);
+ if($("quotient"))$("quotient").value=combatQuotient(m);
+ if($("combatEquipmentHint"))$("combatEquipmentHint").textContent=`Calcul automatique : arme ${m.weapon>0?"+":""}${m.weapon} · Puissance psychique ${m.psychic>0?"+":""}${m.psychic} · règle de l'ennemi ${m.enemyRule>0?"+":""}${m.enemyRule}. Le champ manuel sert aux circonstances particulières.`;
+}
+function beginCombatWithAutomaticBonuses(){
+ const name=$("enemyName").value.trim()||"Ennemi inconnu",enemy=selectedCombatEnemy();
+ const enemyCount=Math.max(1,Math.min(99,Math.floor(+$("enemyCount").value||1)));
+ const enemyHab=Math.max(0,+$("enemyHab").value||0),enemyEnd=Math.max(1,+$("enemyEnd").value||1),heroEnd=Math.max(0,+$("end").value||0);
+ if(heroEnd<=0){alert("Loup Solitaire n'a plus d'ENDURANCE pour combattre.");return}
+ const modifiers=calculateCombatModifiers(enemy,1);modifiers.enemyHab=enemyHab;
+ const q=combatQuotient(modifiers);
+ state.enemyName=name;state.enemyCount=enemyCount;state.enemyHab=enemyHab;state.enemyEnd=enemyEnd;state.bonus=Number($("bonus").value)||0;
+ state.fight={hero:heroEnd,enemy:enemyEnd,enemyName:name,enemyCount,round:1,q,pending:false,lastDie:null,combatModifiers:modifiers,enemyBookKey:enemy?.bookKey||null};
+ addEvent("Combat commencé",`${enemyCount} ${name} · HABILETÉ commune ${enemyHab}. Quotient : ${q>0?"+":""}${q}.`,"Combat");
+ $("fightSetup").classList.add("hidden");$("fightPanel").classList.remove("hidden");$("assaultResult").classList.add("hidden");updateFight();saveCurrent();
+}
+
 function renderInventory(){
  normalizeInventoryState();const locked=!!state.fight;const used=backpackUsed();
  $("weaponCount").textContent=`${state.weapons.length} / 2`;
@@ -41,7 +80,7 @@ function renderInventory(){
  $("addSpecialItem").disabled=locked;
  $("goldInventoryCount").textContent=String(+state.or||0);$("addGold").disabled=locked||(+state.or||0)>=50;$("removeGold").disabled=locked||(+state.or||0)<=0;
  $("loseBackpack").disabled=locked||state.backpackLost;$("recoverBackpack").disabled=locked||!state.backpackLost;
- $("combatEquipmentHint").textContent="Équipement : "+equipmentModifierText()+". Reporte ce modificateur dans le champ Bonus / malus d'HABILETÉ.";
+ $("combatEquipmentHint").textContent="Équipement : "+equipmentModifierText()+". Ce modificateur est calculé automatiquement au début du combat."; 
  $("weapons").querySelectorAll("[data-equip-weapon]").forEach(b=>b.onclick=()=>{if(state.fight)return;state.equippedWeaponIndex=+b.dataset.equipWeapon;renderInventory();renderCharacterStats();saveCurrent();addEvent("Arme équipée",state.weapons[state.equippedWeaponIndex],"Inventaire")});
  $("weapons").querySelectorAll("[data-master-weapon]").forEach(b=>b.onclick=()=>{if(state.fight||!state.disciplines.includes("Maîtrise des armes"))return;const i=+b.dataset.masterWeapon;state.masteredWeaponIndex=state.masteredWeaponIndex===i?null:i;renderInventory();saveCurrent();addEvent("Maîtrise des armes modifiée",state.masteredWeaponIndex===null?"Aucune arme associée à la maîtrise.":state.weapons[i],"Inventaire")});
  $("weapons").querySelectorAll("[data-remove-weapon]").forEach(b=>b.onclick=()=>{if(state.fight)return;const i=+b.dataset.removeWeapon,removed=state.weapons[i];state.weapons.splice(i,1);if(state.equippedWeaponIndex===i)state.equippedWeaponIndex=null;else if(state.equippedWeaponIndex>i)state.equippedWeaponIndex--;if(state.masteredWeaponIndex===i)state.masteredWeaponIndex=null;else if(state.masteredWeaponIndex>i)state.masteredWeaponIndex--;renderInventory();renderCharacterStats();saveCurrent();addEvent("Arme retirée",removed,"Inventaire")});
@@ -97,7 +136,7 @@ $("backToAdventure").onclick=()=>{renderAdventure()};
 $("newSave").onclick=()=>openTextEntry("Créer une sauvegarde","Note de progression (ex. : terminé page 301)","",note=>{makeSnapshot(note);renderSaves()});
 $("manageSavesButton").onclick=()=>{saveCurrent();if(!currentCharacter())return;renderSaves();$("backToAdventure").classList.remove("hidden");$("settingsOverlay").classList.add("hidden");showScreen("savesScreen")};
 $("deleteSelectedCharacter").onclick=()=>{let c=currentCharacter();if(!c||!confirm(`Supprimer ${c.name} et toutes ses sauvegardes ? Cette action est définitive.`))return;characters=characters.filter(x=>x.id!==c.id);selectedCharacterId=null;selectedSaveId=null;persistLocal();cloudSave();renderCharacters();showScreen("charactersScreen")};
-function showTab(tab){if(tab==="combat"&&activeTab!=="combat")playCombatSound();activeTab=tab;if(tab==="inventaire")renderInventory();document.querySelectorAll(".gameTab").forEach(s=>s.classList.toggle("hidden",s.id!==tab));document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab))}document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+function showTab(tab){if(tab==="combat"&&activeTab!=="combat")playCombatSound();if(tab==="combat")refreshCombatPreview();activeTab=tab;if(tab==="inventaire")renderInventory();document.querySelectorAll(".gameTab").forEach(s=>s.classList.toggle("hidden",s.id!==tab));document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab))}document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
 
 $("addWeapon").onclick=()=>{if(state.fight||state.weapons.length>=2)return;openTextEntry("Ajouter une arme","Nom de l'arme", "",name=>{name=name.trim();if(!name)return;if(state.weapons.length>=2){alert("Tu ne peux pas porter plus de deux armes.");return}state.weapons.push(name);if(state.equippedWeaponIndex===null)state.equippedWeaponIndex=state.weapons.length-1;renderInventory();saveCurrent();addEvent("Arme ajoutée",name,"Inventaire")})};
 $("addItem").onclick=()=>{if(state.fight||state.backpackLost)return;if(backpackUsed()>=8){alert("Le sac à dos est plein : 8 emplacements maximum, repas compris.");return}openTextEntry("Ajouter un objet","Nom de l'objet", "",name=>{name=name.trim();if(!name)return;if(state.backpackLost||backpackUsed()>=8){alert("Aucun emplacement disponible dans le sac à dos.");return}state.items.push(name);renderInventory();saveCurrent();addEvent("Objet ajouté",name,"Inventaire")})};
@@ -111,4 +150,8 @@ $("addGold").onclick=()=>{if(state.fight||state.or>=50)return;state.or=Math.min(
 $("removeGold").onclick=()=>{if(state.fight||state.or<=0)return;state.or=Math.max(0,(+state.or||0)-1);$('or').value=state.or;renderInventory();renderCharacterStats();saveCurrent();addEvent("Pièce d'or dépensée","−1 PO","Inventaire")};
 $('specialItemDescription').addEventListener('keydown',e=>{if(e.key==='Escape')closeSpecialItem()});
 fields.slice(0,5).forEach(k=>$(k).addEventListener("input",()=>{if(k==="or")$("or").value=Math.max(0,Math.min(50,+$("or").value||0));if(k==="repas")$("repas").value=Math.min(Math.max(0,8-(state.items?.length||0)),Math.max(0,Math.floor(+$("repas").value||0)));saveCurrent();renderInventory();renderCharacterStats()}));
-const statLabels={hab:"HABILETÉ",end:"ENDURANCE",endMax:"ENDURANCE maximale",or:"Pièces d’or",repas:"Repas"};fields.slice(0,5).forEach(k=>$(k).addEventListener("change",()=>addEvent(`${statLabels[k]} modifiée`,String($(k).value),"Personnage")));["hab","enemyHab","enemyEnd","bonus","enemyName","enemyCount"].forEach(k=>$(k).addEventListener("input",()=>{$("quotient").value=(+$('hab').value||0)+(+$('bonus').value||0)-(+$('enemyHab').value||0);saveCurrent()}));
+const statLabels={hab:"HABILETÉ",end:"ENDURANCE",endMax:"ENDURANCE maximale",or:"Pièces d’or",repas:"Repas"};fields.slice(0,5).forEach(k=>$(k).addEventListener("change",()=>addEvent(`${statLabels[k]} modifiée`,String($(k).value),"Personnage")));["hab","enemyHab","enemyEnd","bonus","enemyName","enemyCount"].forEach(k=>$(k).addEventListener("input",()=>{refreshCombatPreview();saveCurrent()}));
+
+$("bestiarySelect")?.addEventListener("change",()=>setTimeout(refreshCombatPreview,0));
+$("startFight").addEventListener("click",event=>{event.preventDefault();event.stopImmediatePropagation();beginCombatWithAutomaticBonuses()},true);
+refreshCombatPreview();
